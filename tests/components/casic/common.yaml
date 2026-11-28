@@ -1,0 +1,23 @@
+geolocation:
+  - platform: casic
+    id: casic_receiver
+    rate: 5Hz
+    constellations: [gps, beidou, galileo]
+
+sensor:
+  - platform: geolocation
+    geolocation_id: casic_receiver
+    type: latitude
+    name: "Latitude"
+  - platform: geolocation
+    geolocation_id: casic_receiver
+    type: longitude
+    name: "Longitude"
+  - platform: geolocation
+    geolocation_id: casic_receiver
+    type: satellites
+    name: "Satellites"
+
+time:
+  - platform: geolocation
+    geolocation_id: casic_receiver

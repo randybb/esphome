@@ -18,6 +18,7 @@ class NMEAGNSS : public geolocation::GeolocationComponent, public uart::UARTDevi
   void handle_line_(char *line, size_t len);
 
   LineReader<NMEA_MAX_LINE + 1> line_reader_;
+  bool sentence_seen_{false};  ///< a GGA or RMC sentence parsed, so the receiver runs at this baud rate
 };
 
 }  // namespace esphome::nmea
