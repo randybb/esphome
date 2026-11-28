@@ -129,6 +129,7 @@ esphome/components/canbus/* @danielschramm @mvturnho
 esphome/components/canopen/* @mrk-its
 esphome/components/cap1188/* @mreditor97
 esphome/components/captive_portal/* @esphome/core
+esphome/components/casic/* @randybb
 esphome/components/cc1101/* @gabest11 @lygris
 esphome/components/ccs811/* @habbie
 esphome/components/cd74hc4067/* @asoehlke

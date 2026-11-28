@@ -27,6 +27,7 @@ void NMEAGNSS::handle_line_(char *line, size_t len) {
   auto &d = this->data_;
   if (!parse_nmea_sentence(line, len, d))
     return;
+  this->sentence_seen_ = true;
   if (d.is_updated(geolocation::GEOLOCATION_FIELD_LOCATION)) {
     ESP_LOGV(TAG, "Latitude, Longitude: %.7f°, %.7f°", d.latitude_e7 * 1e-7, d.longitude_e7 * 1e-7);
   }
