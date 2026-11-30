@@ -16,9 +16,12 @@ class NMEAGNSS : public geolocation::GeolocationComponent, public uart::UARTDevi
 
  protected:
   void handle_line_(char *line, size_t len);
+  /// Clears the values once no GGA or RMC has come for a while, so a silent receiver shows no value.
+  void check_silence_();
 
   LineReader<NMEA_MAX_LINE + 1> line_reader_;
-  bool sentence_seen_{false};  ///< a GGA or RMC sentence parsed, so the receiver runs at this baud rate
+  bool sentence_seen_{false};     ///< a GGA or RMC sentence parsed, so the receiver runs at this baud rate
+  uint32_t last_sentence_ms_{0};  ///< loop time of the last parsed GGA or RMC
 };
 
 }  // namespace esphome::nmea
