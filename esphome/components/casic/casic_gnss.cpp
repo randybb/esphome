@@ -1,10 +1,23 @@
 #include "casic_gnss.h"
+#include "esphome/core/application.h"
 #include "esphome/core/log.h"
+#include <cstring>
 #include <cstdio>
 
 namespace esphome::casic {
 
 ESPHOME_LOG_TAG(TAG, "casic");
+
+// A receiver that ignores the setup would otherwise get it with every sentence
+static constexpr uint32_t RECONFIGURE_MS = 5000;
+
+bool is_unrequested_sentence(const char *line, size_t len) {
+  const char *start = strrchr(line, '$');
+  if (start == nullptr || line + len - start < 6)
+    return false;
+  const char *type = start + 3;  // after '$' and the two talker characters
+  return strncmp(type, "GGA", 3) != 0 && strncmp(type, "RMC", 3) != 0 && strncmp(type, "TXT", 3) != 0;
+}
 
 size_t build_sentence(const char *body, char *out, size_t size) {
   uint8_t checksum = 0;
@@ -25,10 +38,27 @@ void CASICGNSS::dump_config() {
 }
 
 void CASICGNSS::loop() {
-  nmea::NMEAGNSS::loop();
-  if (this->configured_ || !this->sentence_seen_)
-    return;
+  this->read_available([this](uint8_t c) {
+    size_t len;
+    char *line = this->line_reader_.feed(c, len);
+    if (line == nullptr)
+      return;
+    // Checked before handle_line_(), which changes the line
+    if (this->configured_ && is_unrequested_sentence(line, len) &&
+        App.get_loop_component_start_time() - this->configured_ms_ > RECONFIGURE_MS) {
+      ESP_LOGW(TAG, "Receiver back at its defaults, setting it up again");
+      this->configured_ = false;
+    }
+    this->handle_line_(line, len);
+  });
+  this->check_silence_();
+  if (!this->configured_ && this->sentence_seen_)
+    this->configure_();
+}
+
+void CASICGNSS::configure_() {
   this->configured_ = true;
+  this->configured_ms_ = App.get_loop_component_start_time();
   // Only GGA and RMC, which carry all the parser reads; the fields after the eighth keep the receiver's settings
   this->send_("PCAS03,1,0,0,0,1,0,0,0");
   char body[16];
