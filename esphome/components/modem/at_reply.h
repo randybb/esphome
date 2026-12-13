@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "esphome/core/line_reader.h"
+
 // Parsers for raw AT replies; free of esp_modem so they build and run in host unit tests
 namespace esphome::modem {
 
@@ -62,8 +64,20 @@ int merge_registration(int lte, int legacy);
 bool reply_names_unsupported(const char *reply);
 
 /// Whether an unsolicited line is a header whose payload follows on the next line: a routed SMS (+CMT:) or cell
-/// broadcast (+CBM:), in both text and PDU mode (3GPP TS 27.005)
+/// broadcast (+CBM:), in both text and PDU mode (3GPP TS 27.005); false once it is joined with its payload
 bool urc_has_payload_line(const char *line);
+
+/// A LineReader that can append the next line to the one feed() just returned, after sep, for a header whose
+/// payload follows on its own line; len is the length feed() reported. A line that fills the buffer stays as it is.
+template<size_t N> class UrcLineReader : public LineReader<N> {
+ public:
+  void continue_line(size_t len, char sep) {
+    if (len < N - 1) {
+      this->buf_[len] = sep;
+      this->pos_ = len + 1;
+    }
+  }
+};
 
 /// The SIM status in a flattened AT+CPIN? reply, cut before any following line, or nullptr
 const char *sim_status(char *reply);

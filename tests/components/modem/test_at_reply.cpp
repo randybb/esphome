@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "esphome/components/modem/at_reply.h"
 
@@ -208,10 +209,40 @@ TEST(ModemSimStatus, CutBeforeTheNextLine) {
   EXPECT_STREQ(sim_status(empty), "");
 }
 
+// Feeds raw text and collects every completed line, joining a header with its payload line as the URC handler does
+template<size_t N> static std::vector<std::string> urc_lines(UrcLineReader<N> &reader, const std::string &raw) {
+  std::vector<std::string> lines;
+  for (char c : raw) {
+    size_t len = 0;
+    const char *line = reader.feed(static_cast<uint8_t>(c), len);
+    if (line == nullptr) {
+      continue;
+    }
+    if (urc_has_payload_line(line)) {
+      reader.continue_line(len, '\n');
+    } else if (line[0] != '\0') {
+      lines.emplace_back(line);
+    }
+  }
+  return lines;
+}
+
+TEST(ModemUrc, HeaderJoinedWithItsPayload) {
+  UrcLineReader<64> reader;
+  EXPECT_EQ(urc_lines(reader, "\r\n+CBM: 88\r\n0123ABCD\r\n\r\n+CPSI: LTE,Online\r\n"),
+            (std::vector<std::string>{"+CBM: 88\n0123ABCD", "+CPSI: LTE,Online"}));
+}
+
+TEST(ModemUrc, FullHeaderIsNotJoined) {
+  UrcLineReader<8> reader;
+  EXPECT_EQ(urc_lines(reader, "+CMT: 12\r\nAB\r\n"), (std::vector<std::string>{"AB"}));
+}
+
 TEST(ModemUrc, HeadersWithAPayloadLine) {
   EXPECT_TRUE(urc_has_payload_line("+CMT: ,24"));
   EXPECT_TRUE(urc_has_payload_line("+CMT: \"+421900000000\",,\"26/12/13,10:00:00+04\""));
   EXPECT_TRUE(urc_has_payload_line("+CBM: 88"));
+  EXPECT_FALSE(urc_has_payload_line("+CBM: 88\n0123ABCD"));
   EXPECT_FALSE(urc_has_payload_line("+CMTI: \"SM\",1"));
   EXPECT_FALSE(urc_has_payload_line("+CPSI: LTE,Online"));
   EXPECT_FALSE(urc_has_payload_line(""));

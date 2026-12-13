@@ -339,7 +339,7 @@ class ModemComponent : public Component {
 #endif
 #ifdef USE_MODEM_URC
   // Fed on the UART task
-  LineReader<URC_LINE_SIZE> urc_reader_;
+  UrcLineReader<URC_LINE_SIZE> urc_reader_;
 #endif
 
  private:
