@@ -3,12 +3,12 @@
 
 #include "esphome/core/component.h"
 #include "esphome/core/gpio.h"
-#ifdef USE_MODEM_URC
-#include "esphome/core/line_reader.h"
-#endif
 #include "esphome/core/preferences.h"
 #include "esphome/core/static_task.h"
 #include "esphome/components/network/ip_address.h"
+#ifdef USE_MODEM_URC
+#include "at_reply.h"
+#endif
 #if defined(USE_MODEM_URC) || defined(USE_MODEM_NETWORK_TYPE)
 #include "esphome/components/text_sensor/text_sensor.h"
 #endif
