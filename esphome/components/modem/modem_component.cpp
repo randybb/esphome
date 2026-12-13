@@ -474,9 +474,13 @@ void ModemComponent::setup() {
         dropped |= c != '\r' && c != '\n';
         this->urc_reader_.discard_line();
       }
-      const char *line = this->urc_reader_.feed(c);
+      size_t len = 0;
+      const char *line = this->urc_reader_.feed(c, len);
       this->urc_reader_.log_if_overflowed(TAG);
-      if (line != nullptr && line[0] != '\0') {
+      if (line != nullptr && urc_has_payload_line(line)) {
+        // Published with its payload line, after a line feed, as one state
+        this->urc_reader_.continue_line(len, '\n');
+      } else if (line != nullptr && line[0] != '\0') {
         this->urc_line_ = line;
         this->urc_pending_.store(1, std::memory_order_release);
         this->enable_loop_soon_any_context();

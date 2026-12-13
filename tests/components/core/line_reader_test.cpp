@@ -160,6 +160,35 @@ TEST(LineReaderTest, DiscardLineDropsUntilTerminator) {
   EXPECT_EQ(feed_all(reader, "rest\nnext\n"), (Lines{"next"}));
 }
 
+TEST(LineReaderTest, ContinueLineJoinsTheNextLine) {
+  LineReader<16> reader;
+  Lines lines;
+  for (char c : std::string("hdr\r\npay\r\nnext\r\n")) {
+    size_t len = 0;
+    const char *line = reader.feed(static_cast<uint8_t>(c), len);
+    if (line == nullptr) {
+      continue;
+    }
+    lines.emplace_back(line);
+    if (lines.size() == 1) {
+      reader.continue_line(len, '\n');
+    }
+  }
+  EXPECT_EQ(lines, (Lines{"hdr", "hdr\npay", "next"}));
+}
+
+TEST(LineReaderTest, ContinueLineOnAFullLineKeepsIt) {
+  LineReader<4> reader;
+  size_t len = 0;
+  const char *line = nullptr;
+  for (char c : std::string("abc\n")) {
+    line = reader.feed(static_cast<uint8_t>(c), len);
+  }
+  ASSERT_NE(line, nullptr);
+  reader.continue_line(len, '\n');
+  EXPECT_EQ(feed_all(reader, "de\n"), (Lines{"de"}));
+}
+
 TEST(LineReaderTest, CustomIgnoreByte) {
   LineReader<8, '\r', static_cast<char>(0xFF)> reader;
   EXPECT_EQ(feed_all(reader, "R12\xFF"

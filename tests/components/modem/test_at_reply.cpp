@@ -208,4 +208,13 @@ TEST(ModemSimStatus, CutBeforeTheNextLine) {
   EXPECT_STREQ(sim_status(empty), "");
 }
 
+TEST(ModemUrc, HeadersWithAPayloadLine) {
+  EXPECT_TRUE(urc_has_payload_line("+CMT: ,24"));
+  EXPECT_TRUE(urc_has_payload_line("+CMT: \"+421900000000\",,\"26/12/13,10:00:00+04\""));
+  EXPECT_TRUE(urc_has_payload_line("+CBM: 88"));
+  EXPECT_FALSE(urc_has_payload_line("+CMTI: \"SM\",1"));
+  EXPECT_FALSE(urc_has_payload_line("+CPSI: LTE,Online"));
+  EXPECT_FALSE(urc_has_payload_line(""));
+}
+
 }  // namespace esphome::modem::testing

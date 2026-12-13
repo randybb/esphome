@@ -150,7 +150,8 @@ class ModemComponent : public Component {
  protected:
   static constexpr uint32_t COMMAND_TIMEOUT_MS = 1000;
   static constexpr uint32_t RETRY_DELAY_MS = 1000;
-  static constexpr size_t URC_LINE_SIZE = 128;
+  // An SMS in PDU mode is up to 176 bytes, 352 hex digits after its +CMT: header
+  static constexpr size_t URC_LINE_SIZE = 384;
   static constexpr size_t AT_COMMAND_SIZE = 128;
   static constexpr size_t REPLY_SIZE = 256;  // a longer reply keeps its newest bytes, so its final line counts
 #ifdef USE_MODEM_POLL

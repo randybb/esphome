@@ -61,6 +61,10 @@ int merge_registration(int lte, int legacy);
 /// Whether an error reply says the command is not supported (+CME ERROR: 4 or its verbose text)
 bool reply_names_unsupported(const char *reply);
 
+/// Whether an unsolicited line is a header whose payload follows on the next line: a routed SMS (+CMT:) or cell
+/// broadcast (+CBM:), in both text and PDU mode (3GPP TS 27.005)
+bool urc_has_payload_line(const char *line);
+
 /// The SIM status in a flattened AT+CPIN? reply, cut before any following line, or nullptr
 const char *sim_status(char *reply);
 

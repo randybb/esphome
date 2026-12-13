@@ -162,4 +162,6 @@ const char *sim_status(char *reply) {
   return status;
 }
 
+bool urc_has_payload_line(const char *line) { return strncmp(line, "+CMT:", 5) == 0 || strncmp(line, "+CBM:", 5) == 0; }
+
 }  // namespace esphome::modem

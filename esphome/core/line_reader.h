@@ -81,6 +81,15 @@ template<size_t N, char TERMINATOR_CHAR = '\n', char IGNORE_CHAR = '\r'> class L
     this->pos_ = 1;
   }
 
+  /// Append the next line to the one feed() just returned, after sep, e.g. a header whose payload follows on its
+  /// own line; len is the length feed() reported. A line that already fills the buffer stays as it is.
+  void continue_line(size_t len, char sep) {
+    if (len < N - 1) {
+      this->buf_[len] = sep;
+      this->pos_ = len + 1;
+    }
+  }
+
   /// Drop everything up to and including the next terminator.
   void discard_line() { this->pos_ = N + 1; }
 
