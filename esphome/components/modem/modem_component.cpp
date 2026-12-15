@@ -315,9 +315,10 @@ void ModemComponent::loop() {
   }
 #endif
 #ifdef USE_MODEM_URC
-  if (this->urc_pending_.load(std::memory_order_acquire)) {
-    this->urc_text_sensor_->publish_state(this->urc_line_);
-    this->urc_pending_.store(0, std::memory_order_release);
+  for (size_t len; this->urc_queue_ != nullptr && (len = xMessageBufferNextLengthBytes(this->urc_queue_)) != 0;) {
+    std::string line(len, '\0');
+    xMessageBufferReceive(this->urc_queue_, line.data(), len, 0);
+    this->urc_text_sensor_->publish_state(line);
   }
 #endif
   // A hand-over after these checks re-enables the loop through enable_loop_soon_any_context()
@@ -458,7 +459,8 @@ void ModemComponent::setup() {
   }
 #ifdef USE_MODEM_URC
   // Runs on the UART task. CMUX hands each frame over on its own, so lines are assembled here; every
-  // chunk is consumed and a complete line is handed to loop() in urc_line_.
+  // chunk is consumed and a complete line is queued for loop().
+  this->urc_queue_ = xMessageBufferCreateStatic(URC_QUEUE_SIZE, this->urc_queue_storage_, &this->urc_queue_control_);
   this->dce_->set_enhanced_urc([this](const DTE::UrcBufferInfo &buffer_info) {
     // The response parser owns the buffer while a command runs; URCs in that window are best effort,
     // and a line started before it would otherwise be glued to the next one
@@ -469,11 +471,6 @@ void ModemComponent::setup() {
     bool dropped = false;
     for (size_t i = 0; i < buffer_info.new_data_size; i++) {
       const uint8_t c = buffer_info.new_data_start[i];
-      if (this->urc_pending_.load(std::memory_order_acquire)) {
-        // The line loop() has not published yet lives in the reader's buffer, which a dropped line leaves alone
-        dropped |= c != '\r' && c != '\n';
-        this->urc_reader_.discard_line();
-      }
       size_t len = 0;
       const char *line = this->urc_reader_.feed(c, len);
       this->urc_reader_.log_if_overflowed(TAG);
@@ -481,13 +478,12 @@ void ModemComponent::setup() {
         // Published with its payload line, after a line feed, as one state
         this->urc_reader_.continue_line(len, '\n');
       } else if (line != nullptr && line[0] != '\0') {
-        this->urc_line_ = line;
-        this->urc_pending_.store(1, std::memory_order_release);
+        dropped |= xMessageBufferSend(this->urc_queue_, line, len, 0) == 0;
         this->enable_loop_soon_any_context();
       }
     }
     if (dropped) {
-      ESP_LOGW(TAG, "URC dropped; the previous one is not published yet");
+      ESP_LOGW(TAG, "URC dropped; the queue is full");
     }
     return DTE::UrcConsumeInfo{DTE::UrcConsumeResult::CONSUME_ALL, 0};
   });

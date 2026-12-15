@@ -18,6 +18,10 @@
 
 #include <cxx_include/esp_modem_api.hpp>
 #include <esp_modem_config.h>
+#ifdef USE_MODEM_URC
+#include <freertos/FreeRTOS.h>
+#include <freertos/message_buffer.h>
+#endif
 
 #include <atomic>
 #include <memory>
@@ -150,8 +154,11 @@ class ModemComponent : public Component {
  protected:
   static constexpr uint32_t COMMAND_TIMEOUT_MS = 1000;
   static constexpr uint32_t RETRY_DELAY_MS = 1000;
-  // An SMS in PDU mode is up to 176 bytes, 352 hex digits after its +CMT: header
-  static constexpr size_t URC_LINE_SIZE = 384;
+  // A cell broadcast in the UMTS format (3GPP TS 23.041) is up to 7 + 15 * 83 bytes, 2504 hex digits after its
+  // +CBM: header; an SMS is up to 176 bytes
+  static constexpr size_t URC_LINE_SIZE = 2560;
+  // The longest line, or the 15 pages of a broadcast that arrive back to back in the GSM format (~190 characters each)
+  static constexpr size_t URC_QUEUE_SIZE = 3072;
   static constexpr size_t AT_COMMAND_SIZE = 128;
   static constexpr size_t REPLY_SIZE = 256;  // a longer reply keeps its newest bytes, so its final line counts
 #ifdef USE_MODEM_POLL
@@ -240,7 +247,7 @@ class ModemComponent : public Component {
   const char *apn_;
   const char *const *init_at_commands_{nullptr};  // static array from code generation
 #ifdef USE_MODEM_URC
-  const char *urc_line_{nullptr};  // the line urc_pending_ hands to loop(), inside urc_reader_
+  MessageBufferHandle_t urc_queue_{nullptr};  // complete lines from the UART task to loop()
 #endif
   std::unique_ptr<esp_modem::DCE> dce_;
   char reply_[REPLY_SIZE + 1]{};  // task only; the last reply, null-terminated
@@ -301,10 +308,6 @@ class ModemComponent : public Component {
   // Set by send_at() on the main loop once at_command_ is written, cleared by the task after sending it
   std::atomic<uint8_t> at_pending_{0};
 #endif
-#ifdef USE_MODEM_URC
-  // Set by the UART task with urc_line_; until loop() has published it, new lines are dropped
-  std::atomic<uint8_t> urc_pending_{0};
-#endif
 #ifdef USE_MODEM_POLL
   // Set by the task with the poll_ answers below; until loop() has published them, polls are skipped
   std::atomic<uint8_t> poll_unpublished_{0};
@@ -340,6 +343,8 @@ class ModemComponent : public Component {
 #ifdef USE_MODEM_URC
   // Fed on the UART task
   UrcLineReader<URC_LINE_SIZE> urc_reader_;
+  StaticMessageBuffer_t urc_queue_control_;
+  uint8_t urc_queue_storage_[URC_QUEUE_SIZE];
 #endif
 
  private:
